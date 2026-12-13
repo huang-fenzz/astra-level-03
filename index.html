@@ -1,0 +1,83 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>第三关终于能玩了 · 给长大后的我</title>
+<style>*{margin:0;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}body{display:grid;place-items:center;background:#100e24;height:100vh;height:100dvh;overflow:hidden}canvas{width:min(100vw,56.25vh);width:min(100vw,56.25dvh);image-rendering:pixelated;display:block}</style>
+<canvas id="c" width="1080" height="1920" aria-label="方向键移动，空格跳跃，R 重来。收集三张软盘并到达电脑。"></canvas>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d',{alpha:false});g.scale(3,3);g.imageSmoothingEnabled=false;
+const ink='#211933',white='#fff4cd',gold='#ffde61',mint='#80ffe0',red='#ff6050';
+function box(x,y,w,h,k){g.fillStyle=k;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function txt(v,x,y,size,k=white,align='center'){g.font='900 '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';g.textAlign=align;g.fillStyle=k;g.fillText(v,x,y)}
+function panel(x,y,w,h,col,edge=ink){box(x+3,y,w-6,h,edge);box(x,y+3,w,h-6,edge);box(x+3,y+3,w-6,h-6,col)}
+function cross(x,y,s,k){box(x-s,y,s*2+1,1,k);box(x,y-s,1,s*2+1,k);box(x-1,y-1,3,3,k)}
+const map={'#':ink,r:'#ec4e43',o:'#ff9950',y:gold,w:white,b:'#4588c1',g:mint,h:'#88506f',k:'#483658',p:'#ffbd78'};
+function sprite(rows,x,y,n=2,flip=false){rows.forEach((s,i)=>[...s].forEach((v,j)=>{if(map[v])box(x+(flip?s.length-j-1:j)*n,y+i*n,n,n,map[v])}))}
+const boy=['...#######....','..#yyyyooo#...','.#yyrroorrr#..','.#yrrr########','.#rrr#ppppp#..','.#rr#wp#pp##..','..#r#pp#pp##..','###rr#ppppp#..','#yy##yyyyy#...','.##bboorro##..','..#bborrro#p#.','..###bbybb##..'];
+const floppy=['##########','#owwwwwwo#','#owhhhwwo#','#owwwwwwo#','#ooooooor#','#o#####or#','#o#b#w#or#','#o#b#w#or#','##########'];
+const robot=['..###########..','. #wwwwwwwwwp#.','.#w########p#.','.#w#gggggg#p#.','.#w#g#gg#g#p#.','.#w#gggggg#p#.','.#w########p#.','.#wwwwwwworp#.','..##########..','...#pppppp#...','.###########..','. #wwwhhhppp#..','##############'].map(s=>s.replace(' ',''));
+let seed=5481;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+let back=document.createElement('canvas');back.width=360;back.height=640;let b=back.getContext('2d');
+let grad=b.createLinearGradient(0,0,0,475);['#342659','#79458a','#e8757c','#ffbb7b','#ffd890'].forEach((k,i)=>grad.addColorStop(i/4,k));b.fillStyle=grad;b.fillRect(0,0,360,640);
+function block(x,y,w,h,k){b.fillStyle=k;b.fillRect(x|0,y|0,w|0,h|0)}
+for(let i=0;i<90;i++)block(rand()*360,rand()*230,1+rand()*2,1,'#ffedbd')
+for(let y=-51;y<=51;y++){let r=Math.sqrt(51**2-y*y);if(y<4||y%8!==0)block(220-r,240+y,2*r+1,1,y<0?'#fff1ac':'#ffdc89')}
+for(let i=0;i<37;i++){
+ let x=rand()*380-20,y=rand()*200+125; for(let j=0;j<4;j++)block(x+rand()*30,y-j*3,rand()*(58-j*10)+8,3,'#ffdbad60')}
+for(let l=0;l<3;l++)for(let x=-4;x<360;){
+ let w=18+rand()*43,h=72+rand()*93,y=425-h+l*50,col=['#b55c77','#77496f','#423360'][l];
+ block(x,y,w,280,col);block(x+6,y-9,w*.48,10,col);block(x+9,y-27,2,28,col);block(x+9,y-27,2,3,'#ffe4a6');
+ for(let u=x+4;u<x+w-4;u+=7)for(let v=y+7;v<490;v+=10)if(rand()>.5)block(u,v,3,5,rand()>.5?'#ffbc76':'#f39873');x+=w+3}
+let islands=[[0,490,360],[104,431,135],[237,372,110],[110,313,111],[12,254,102],[120,195,101],[238,136,110]];
+let keys={},touch={},p,t,done,coins,fx,msg,until,death,winAt,audio;
+function sound(m,d=.1){if(!audio)return;let o=audio.createOscillator(),v=audio.createGain();o.type='square';o.frequency.value=440*2**((m-69)/12);o.connect(v);v.connect(audio.destination);v.gain.setValueAtTime(.048,audio.currentTime);v.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+d);o.start();o.stop(audio.currentTime+d)}
+function reset(){p={x:32,y:490,vy:0,f:1,floor:0,can:.08,buffer:0};t=0;done=false;coins=[[184,431,false],[157,313,false],[179,195,false]];fx=[];msg='';until=0;death=0}
+reset()
+function held(k){return keys[k]||Object.values(touch).includes(k)}
+function down(k){if(!audio&&window.AudioContext)audio=new AudioContext();if(audio?.state==='suspended')audio.resume();if(k==='r'||(done&&k==='j'))reset();else if(k==='j')p.buffer=.13}
+function key(s){return ({ArrowLeft:'l',KeyA:'l',ArrowRight:'rgt',KeyD:'rgt',Space:'j',ArrowUp:'j',KeyW:'j',KeyR:'r'})[s]}
+onkeydown=e=>{let k=key(e.code);if(k){e.preventDefault();if(!e.repeat)down(k);keys[k]=true}}
+onkeyup=e=>keys[key(e.code)]=false;onblur=()=>{keys={};touch={}}
+function hit(e){let z=c.getBoundingClientRect(),x=(e.clientX-z.left)*360/z.width,y=(e.clientY-z.top)*640/z.height;if(y<92&&x>270)return 'r';if(y<496)return '';return x<93?'l':x<200?'rgt':'j'}
+c.onpointerdown=e=>{e.preventDefault();c.setPointerCapture(e.pointerId);let k=hit(e);touch[e.pointerId]=k;down(k)}
+c.onpointermove=e=>{if(['l','rgt'].includes(touch[e.pointerId])&&['l','rgt'].includes(hit(e)))touch[e.pointerId]=hit(e)}
+c.onpointercancel=c.onlostpointercapture=c.onpointerup=e=>delete touch[e.pointerId]
+function burst(x,y,k){for(let i=0;i<16;i++)fx.push([x,y,rand()*142-71,-rand()*134,.3+rand()*.45,k])}
+function say(s,d){msg=s;until=t+d}
+function spark(i){return i===2?315+21*Math.sin(t*2.8):39+18*Math.sin(t*3.3)}
+function count(){return coins.filter(a=>a[2]).length}
+function tick(dt){
+ t+=dt;fx=fx.filter(q=>{q[0]+=dt*q[2];q[1]+=dt*q[3];q[3]+=300*dt;return (q[4]-=dt)>0})
+ if(done){if(Math.floor(t*5)!==Math.floor((t-dt)*5))burst(30+rand()*300,110+rand()*240,rand()>.5?mint:gold);return}
+ let dir=Number(!!held('rgt'))-Number(!!held('l'))
+ if(dir)p.f=dir
+ if(p.buffer>0&&p.can>0){p.vy=-354;p.can=0;p.buffer=0;p.floor=-1;sound(71,.13)}
+ p.buffer-=dt;p.can-=dt;p.x=Math.max(13,Math.min(347,p.x+dir*188*dt));let prev=p.y
+ p.vy+=825*dt;p.y+=p.vy*dt;p.floor=-1
+ islands.forEach(([x,y,w],i)=>{if(p.x>=x-4&&p.x<=x+w+4&&p.vy>=0&&prev<=y&&p.y>=y){p.floor=i;p.y=y;p.vy=0;p.can=.084}})
+ coins.forEach((q,i)=>{if(!q[2]&&Math.abs(q[0]-p.x)<19&&Math.abs(q[1]-p.y)<24){q[2]=true;burst(q[0],q[1]-15,gold);sound(79+i*3,.32);say(['第一张！','还差一张','集齐了！去找电脑'][i],1.18)}})
+ for(let i of [2,4])if(Math.abs(p.x-spark(i))<17&&Math.abs(p.y-islands[i][1])<18&&death<t){burst(p.x,p.y-16,red);p.x=i===2?180:155;p.y=islands[i-1][1];p.vy=0;death=t+1.15;say('碰到电球！软盘还在',1.06);sound(44,.42)}
+ if(p.floor===6&&p.x>276){if(count()===3){done=true;winAt=t;burst(299,112,mint);sound(88,.7)}else say('软盘还没集齐',.4)}
+}
+function draw(){
+ g.drawImage(back,0,0,360,640)
+ for(let i=0;i<15;i++){let x=(350+i*143-t*(6+i%3*4))%411,y=95+(i*89)%171;box(x,y,19,2,'#ffe2b466');box(x+9,y-2,26,2,'#ffe2b466')}
+ for(let i=0;i<13;i++)cross((i*71+21)%360,95+(i*47)%220,Math.round(2+1.5*Math.cos(t*4+i)),white)
+ islands.forEach(([x,y,w],i)=>{box(x+4,y+6,w,14,'#301b4666');box(x,y,w,16,ink);box(x+2,y+2,w-4,4,'#ffeda4');box(x+2,y+6,w-4,3,'#e68753');for(let j=4;j<w-10;j+=14){box(x+j,y+10,10,4,'#624168');box(x+j,y+10,3,3,'#bd6171')}if(i>0){box(x+7,y+16,6,5,ink);box(x+w-14,y+16,6,5,ink)}})
+ sprite(robot,278,96,3);if(count()===3)cross(325,103,5,mint)
+ for(let [x,y,v] of coins)if(!v){let h=y-30+Math.sin(t*4+x)*3;box(x-13,h-3,26,24,'#ffe16b66');sprite(floppy,x-10,h);cross(x+13,h-2,3,gold)}
+ for(let i of [2,4]){let x=spark(i),y=islands[i][1]-21; sprite(['...r.r...','.rorooro.','rooyyyyor','roy####yr','royw#w#or','.rooooor.','..r###r..'],x-12,y,3);if(Math.sin(t*18)>0)cross(x+14,y+6,2,red)}
+ let x=p.x,y=p.y+(p.floor>=0&&Math.floor(t*4)%2?1:0),walk=(held('l')||held('rgt'))&&Math.floor(t*9)%2
+ if(death<=t||Math.floor(t*15)%2){sprite(boy.concat(p.floor<0?['..#w##bb#w#...','..###.####....']:walk?['.#ww##bb##ww#.','.####....####.']:['...#ww##ww#...','...########...']),x-14,y-28,2,p.f<0)}
+ if(t<2.5&&!done){txt('▼',x,y-36+Math.sin(t*7)*2,14,mint)}
+ for(let q of fx)box(q[0],q[1],4,4,q[5])
+ box(0,0,360,85,ink);box(0,85,360,3,'#f19973')
+ txt('2003  /  第三关',22,36,18,gold,'left');sprite(floppy,198,20,2);txt(count()+' / 3',243,36,16,mint)
+ panel(280,14,56,30,'#513b67','#9973a3');txt('重来',308,35,13)
+ txt('捡齐 3 张软盘，跳到电脑前',176,70,20)
+ box(0,505,360,135,ink)
+ txt(t<until&&!done?msg:done?'空格或轻触跳跃，再玩一次':'← → 移动    /    空格跳跃',178,529,15,t<until?gold:mint)
+ for(let [a,w,k,v] of [[22,65,'l','◀'],[98,65,'rgt','▶'],[210,113,'j','跳跃']]){
+ let d=held(k)?5:0;panel(a,545,w,56,'#342444','#120f22');panel(a,541+d,w,53,held(k)?gold:k==='j'?red:'#67538f',held(k)?white:'#a579ad');txt(v,a+w/2,576+d,22,held(k)?ink:white)}
+ txt('A S T R A    ·    0 3    /    2 0 0 3',177,621,10,'#b18bb4')
+ if(done){box(0,88,360,417,'#21153380');panel(24,170,312,237,ink,gold);txt('第三关  通关！',180,217,31,gold);sprite(floppy,160,239,4);txt('给长大后的我',180,309,20,mint);txt('「今天可以再玩一局吗？」',180,345,18);txt('「今天可以。」',180,380,21,gold)}
+}
+let last=null,acc=0;function loop(now){if(last===null)last=now;acc+=Math.min(.05,(now-last)*.001);last=now;while(acc>=1/120){tick(1/120);acc-=1/120}draw();requestAnimationFrame(loop)}requestAnimationFrame(loop)
+</script></html>
